@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Haiti Tourism GIS Map</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+</head>
+<body>
+    <header>
+        <h1>Haiti Tourism GIS Mapping</h1>
+        <p>Find cities, fun places, and safety alerts before visiting.</p>
+    </header>
+
+    <section class="controls">
+        <div class="control-group">
+            <label for="cityFilter">Filter map by city:</label>
+            <select id="cityFilter">
+                <option value="ALL">All cities</option>
+            </select>
+        </div>
+
+        <div class="control-group">
+            <label for="startCity">Safety-first route from city:</label>
+            <select id="startCity">
+                <option value="">Select start city</option>
+            </select>
+            <label for="destinationCity">To city (optional):</label>
+            <select id="destinationCity">
+                <option value="">Auto (safest reachable city)</option>
+            </select>
+            <button id="clearRouteBtn" type="button">Clear route</button>
+        </div>
+    </section>
+
+    <section class="distance-panel">
+        <h2>Safety-first routes to other cities (network km)</h2>
+        <ul id="distanceList">
+            <li>Select a start city to see distances.</li>
+        </ul>
+    </section>
+
+    <section class="legend">
+        <div><span class="dot city-dot"></span> City</div>
+        <div><span class="dot fun-dot"></span> Fun Place</div>
+        <div><span class="dot hotel-dot"></span> Hotel</div>
+        <div><span class="dot hospital-dot"></span> Hospital</div>
+        <div><span class="dot church-dot"></span> Church</div>
+        <div><span class="dot safety-dot"></span> Safety Alert</div>
+    </section>
+
+    <main>
+        <div id="map"></div>
+    </main>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        const haitiBounds = L.latLngBounds(
+            [17.9, -74.6],
+            [20.2, -71.6]
+        );
+
+        const map = L.map('map', {
+            maxBounds: haitiBounds,
+            minZoom: 8,
+            maxZoom: 12
+        });
+
+        map.fitBounds(haitiBounds);
+        map.setMaxBounds(haitiBounds);
+
+        const cityFilterSelect = document.getElementById('cityFilter');
+        const startCitySelect = document.getElementById('startCity');
+        const destinationCitySelect = document.getElementById('destinationCity');
+        const clearRouteBtn = document.getElementById('clearRouteBtn');
+        const distanceList = document.getElementById('distanceList');
+        const markersLayer = L.layerGroup().addTo(map);
+        const routeLayer = L.layerGroup().addTo(map);
+        let mapData = null;
+        let currentRouteLine = null;
+        let cityGraph = new Map();
+        let cityEdgeLookup = new Map();
+        let cityLookup = new Map();
+        let shortestPathState = null;
+
+        const HARD_AVOID_ALERT_DISTANCE_KM = 2.5;
+        const SOFT_AVOID_ALERT_DISTANCE_KM = 12;
+        const SAFETY_PENALTY_FACTOR = 220;
+
+        clearRouteBtn.disabled = true;
+
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            maxZoom: 19,
+            attribution: '&copy; OpenStreetMap contributors',
+            noWrap: true
+        }).addTo(map);
+
+        function markerColor(type) {
+            if (type === 'city') return '#2563eb';
+            if (type === 'fun') return '#16a34a';
+            if (type === 'hotel') return '#f59e0b';
+            if (type === 'hospital') return '#7c3aed';
+            if (type === 'church') return '#0ea5e9';
+            return '#dc2626';
+        }
+
+        function addCircleMarker(item, type, popupText) {
+            L.circleMarker([item.latitude, item.longitude], {
+                radius: 7,
+                color: markerColor(type),
+                fillColor: markerColor(type),
+                fillOpacity: 0.9
+            }).addTo(markersLayer).bindPopup(popupText);
+        }
+
+        function addSafetyMarker(item) {
+            const alertIcon = L.divIcon({
+                className: 'safety-icon',
+                html: '🔫',
+                iconSize: [24, 24],
+                iconAnchor: [12, 12]
+            });
+
+            L.marker([item.latitude, item.longitude], { icon: alertIcon })
+                .addTo(markersLayer)
+                .bindPopup(
+                    `<strong>${item.area_name}</strong><br/>City: ${item.city}<br/>Level: ${item.alert_level}<br/>${item.notes}`
+                );
+        }
+
+        function populateCitySelectors(cities) {
+            cities.forEach(city => {
+                const filterOption = document.createElement('option');
+                filterOption.value = city.city;
+                filterOption.textContent = city.city;
+                cityFilterSelect.appendChild(filterOption);
+
+                const startOption = document.createElement('option');
+                startOption.value = city.city;
+                startOption.textContent = city.city;
+                startCitySelect.appendChild(startOption);
+
+                const destinationOption = document.createElement('option');
+                destinationOption.value = city.city;
+                destinationOption.textContent = city.city;
+                destinationCitySelect.appendChild(destinationOption);
+            });
+        }
+
+        function renderMarkers(selectedCity) {
+            markersLayer.clearLayers();
+
+            const cityMatches = selectedCity === 'ALL'
+                ? mapData.cities
+                : mapData.cities.filter(city => city.city === selectedCity);
+
+            const funPlaceMatches = selectedCity === 'ALL'
+                ? mapData.fun_places
+                : mapData.fun_places.filter(place => place.city === selectedCity);
+
+            const amenitiesMatches = selectedCity === 'ALL'
+                ? mapData.amenities
+                : mapData.amenities.filter(place => place.city === selectedCity);
+
+            const safetyMatches = selectedCity === 'ALL'
+                ? mapData.safety_alerts
+                : mapData.safety_alerts.filter(alert => alert.city === selectedCity);
+
+            cityMatches.forEach(city => {
+                addCircleMarker(
+                    city,
+                    'city',
+                    `<strong>${city.city}</strong><br/>Department: ${city.department}`
+                );
+            });
+
+            funPlaceMatches.forEach(place => {
+                addCircleMarker(
+                    place,
+                    'fun',
+                    `<strong>${place.place_name}</strong><br/>City: ${place.city}<br/>Type: ${place.category}<br/>${place.description}`
+                );
+            });
+
+            amenitiesMatches.forEach(place => {
+                addCircleMarker(
+                    place,
+                    place.amenity_type,
+                    `<strong>${place.place_name}</strong><br/>City: ${place.city}<br/>Type: ${place.amenity_type}<br/>${place.description}`
+                );
+            });
+
+            safetyMatches.forEach(alert => {
+                addSafetyMarker(alert);
+            });
+        }
+
+        function toRadians(value) {
+            return value * (Math.PI / 180);
+        }
+
+        function distanceKm(lat1, lon1, lat2, lon2) {
+            const earthRadiusKm = 6371;
+            const deltaLat = toRadians(lat2 - lat1);
+            const deltaLon = toRadians(lon2 - lon1);
+
+            const partA =
+                Math.sin(deltaLat / 2) * Math.sin(deltaLat / 2) +
+                Math.cos(toRadians(lat1)) * Math.cos(toRadians(lat2)) *
+                Math.sin(deltaLon / 2) * Math.sin(deltaLon / 2);
+
+            const partC = 2 * Math.atan2(Math.sqrt(partA), Math.sqrt(1 - partA));
+            return earthRadiusKm * partC;
+        }
+
+        function toPlanarKm(lat, lon, referenceLat) {
+            return {
+                x: lon * 111.32 * Math.cos(toRadians(referenceLat)),
+                y: lat * 110.574
+            };
+        }
+
+        function pointToSegmentDistanceKm(point, segmentStart, segmentEnd) {
+            const referenceLat = (point.latitude + segmentStart.latitude + segmentEnd.latitude) / 3;
+            const p = toPlanarKm(point.latitude, point.longitude, referenceLat);
+            const a = toPlanarKm(segmentStart.latitude, segmentStart.longitude, referenceLat);
+            const b = toPlanarKm(segmentEnd.latitude, segmentEnd.longitude, referenceLat);
+
+            const abx = b.x - a.x;
+            const aby = b.y - a.y;
+            const abLengthSquared = (abx * abx) + (aby * aby);
+
+            if (abLengthSquared === 0) {
+                return Math.hypot(p.x - a.x, p.y - a.y);
+            }
+
+            const apx = p.x - a.x;
+            const apy = p.y - a.y;
+            const projection = (apx * abx + apy * aby) / abLengthSquared;
+            const clampedProjection = Math.max(0, Math.min(1, projection));
+
+            const closestX = a.x + (clampedProjection * abx);
+            const closestY = a.y + (clampedProjection * aby);
+            return Math.hypot(p.x - closestX, p.y - closestY);
+        }
+
+        function getAlertSeverityWeight(alertLevel) {
+            const level = String(alertLevel || '').toLowerCase();
+            if (level === 'high') return 3;
+            if (level === 'medium') return 2;
+            return 1;
+        }
+
+        function evaluateSegmentSafety(sourceCity, targetCity, safetyAlerts) {
+            if (!safetyAlerts || safetyAlerts.length === 0) {
+                return {
+                    minAlertDistanceKm: Infinity,
+                    safetyPenalty: 0,
+                    blocked: false
+                };
+            }
+
+            let minAlertDistanceKm = Infinity;
+            let safetyPenalty = 0;
+            let blocked = false;
+
+            safetyAlerts.forEach(alert => {
+                const alertDistanceKm = pointToSegmentDistanceKm(alert, sourceCity, targetCity);
+                const severityWeight = getAlertSeverityWeight(alert.alert_level);
+
+                minAlertDistanceKm = Math.min(minAlertDistanceKm, alertDistanceKm);
+
+                if (alertDistanceKm < HARD_AVOID_ALERT_DISTANCE_KM) {
+                    blocked = true;
+                }
+
+                if (alertDistanceKm < SOFT_AVOID_ALERT_DISTANCE_KM) {
+                    const proximity = (SOFT_AVOID_ALERT_DISTANCE_KM - alertDistanceKm) / SOFT_AVOID_ALERT_DISTANCE_KM;
+                    safetyPenalty += (proximity * proximity) * severityWeight * SAFETY_PENALTY_FACTOR;
+                }
+            });
+
+            return {
+                minAlertDistanceKm,
+                safetyPenalty,
+                blocked
+            };
+        }
+
+        function getCityByName(cityName) {
+            return cityLookup.get(cityName) || null;
+        }
+
+        function edgeKeyForCities(cityA, cityB) {
+            return [cityA, cityB].sort().join('::');
+        }
+
+        function createCityGraph(cities, safetyAlerts, neighborCount = 4) {
+            const graph = new Map();
+
+            cities.forEach(city => {
+                graph.set(city.city, []);
+            });
+
+            const edgeMap = new Map();
+
+            cities.forEach(source => {
+                const nearest = cities
+                    .filter(target => target.city !== source.city)
+                    .map(target => {
+                        const km = distanceKm(
+                            source.latitude,
+                            source.longitude,
+                            target.latitude,
+                            target.longitude
+                        );
+
+                        return {
+                            city: target.city,
+                            distance: km
+                        };
+                    })
+                    .sort((a, b) => a.distance - b.distance)
+                    .slice(0, neighborCount);
+
+                nearest.forEach(edge => {
+                    const edgeKey = edgeKeyForCities(source.city, edge.city);
+                    const targetCity = getCityByName(edge.city);
+                    const safety = evaluateSegmentSafety(source, targetCity, safetyAlerts);
+
+                    edgeMap.set(edgeKey, {
+                        source: source.city,
+                        target: edge.city,
+                        distance: edge.distance,
+                        safetyPenalty: safety.safetyPenalty,
+                        segmentCost: edge.distance + safety.safetyPenalty,
+                        minAlertDistanceKm: safety.minAlertDistanceKm,
+                        blocked: safety.blocked
+                    });
+                });
+            });
+
+            edgeMap.forEach(edge => {
+                graph.get(edge.source).push({ city: edge.target, distance: edge.distance });
+                graph.get(edge.target).push({ city: edge.source, distance: edge.distance });
+            });
+
+            return {
+                graph,
+                edgeLookup: edgeMap
+            };
+        }
+
+        function runDijkstra(graph, startCityName) {
+            const safetyScores = {};
+            const travelDistances = {};
+            const previous = {};
+            const unvisited = new Set(graph.keys());
+
+            unvisited.forEach(cityName => {
+                safetyScores[cityName] = Infinity;
+                travelDistances[cityName] = Infinity;
+                previous[cityName] = null;
+            });
+
+            safetyScores[startCityName] = 0;
+            travelDistances[startCityName] = 0;
+
+            while (unvisited.size > 0) {
+                let currentCity = null;
+                let smallestDistance = Infinity;
+
+                unvisited.forEach(cityName => {
+                    if (safetyScores[cityName] < smallestDistance) {
+                        smallestDistance = safetyScores[cityName];
+                        currentCity = cityName;
+                    }
+                });
+
+                if (currentCity === null || smallestDistance === Infinity) {
+                    break;
+                }
+
+                unvisited.delete(currentCity);
+                const neighbors = graph.get(currentCity) || [];
+
+                neighbors.forEach(neighbor => {
+                    if (!unvisited.has(neighbor.city)) {
+                        return;
+                    }
+
+                    if (neighbor.blocked) {
+                        return;
+                    }
+
+                    const candidateSafetyScore = safetyScores[currentCity] + neighbor.segmentCost;
+                    const candidateTravelDistance = travelDistances[currentCity] + neighbor.distance;
+
+                    const hasBetterSafety = candidateSafetyScore < safetyScores[neighbor.city];
+                    const hasSameSafetyButShorterDistance =
+                        Math.abs(candidateSafetyScore - safetyScores[neighbor.city]) < 1e-9 &&
+                        candidateTravelDistance < travelDistances[neighbor.city];
+
+                    if (hasBetterSafety || hasSameSafetyButShorterDistance) {
+                        safetyScores[neighbor.city] = candidateSafetyScore;
+                        travelDistances[neighbor.city] = candidateTravelDistance;
+                        previous[neighbor.city] = currentCity;
+                    }
+                });
+            }
+
+            return {
+                safetyScores,
+                travelDistances,
+                previous
+            };
+        }
+
+        function buildPath(previous, startCityName, destinationCityName) {
+            const path = [];
+            let currentCity = destinationCityName;
+
+            while (currentCity) {
+                path.unshift(currentCity);
+                if (currentCity === startCityName) {
+                    break;
+                }
+                currentCity = previous[currentCity];
+            }
+
+            if (path.length === 0 || path[0] !== startCityName) {
+                return [];
+            }
+
+            return path;
+        }
+
+        function getPathMinimumAlertDistance(cityPath) {
+            if (!Array.isArray(cityPath) || cityPath.length < 2) {
+                return Infinity;
+            }
+
+            let minimumDistance = Infinity;
+
+            for (let i = 0; i < cityPath.length - 1; i += 1) {
+                const key = edgeKeyForCities(cityPath[i], cityPath[i + 1]);
+                const edge = cityEdgeLookup.get(key);
+
+                if (!edge) {
+                    continue;
+                }
+
+                minimumDistance = Math.min(minimumDistance, edge.minAlertDistanceKm);
+            }
+
+            return minimumDistance;
+        }
+
+        function drawRouteForDestination(startCityName, destinationCityName) {
+            removeAllShortestPathLines();
+
+            if (!shortestPathState || shortestPathState.startCity !== startCityName) {
+                return false;
+            }
+
+            if (!destinationCityName || destinationCityName === startCityName) {
+                return false;
+            }
+
+            const totalDistance = shortestPathState.travelDistances[destinationCityName];
+            if (!Number.isFinite(totalDistance)) {
+                return false;
+            }
+
+            const totalSafetyScore = shortestPathState.safetyScores[destinationCityName];
+
+            const cityPath = buildPath(shortestPathState.previous, startCityName, destinationCityName);
+            if (cityPath.length < 2) {
+                return false;
+            }
+
+            const routeCoordinates = cityPath
+                .map(cityName => getCityByName(cityName))
+                .filter(Boolean)
+                .map(city => [city.latitude, city.longitude]);
+
+            if (routeCoordinates.length < 2) {
+                return false;
+            }
+
+            currentRouteLine = L.polyline(routeCoordinates, {
+                color: '#dc2626',
+                weight: 4,
+                opacity: 0.9,
+                shortestPathLine: true
+            }).addTo(routeLayer);
+
+            const pathLabel = cityPath.join(' ➜ ');
+            currentRouteLine.bindPopup(
+                `<strong>Safety-first route</strong><br/>${pathLabel}<br/>${totalDistance.toFixed(1)} km<br/>Safety score: ${totalSafetyScore.toFixed(1)}`
+            );
+
+            map.fitBounds(currentRouteLine.getBounds(), { padding: [30, 30] });
+            return true;
+        }
+
+        function pickNearestReachableDestination(startCityName) {
+            if (!shortestPathState || shortestPathState.startCity !== startCityName) {
+                return null;
+            }
+
+            return Object.entries(shortestPathState.safetyScores)
+                .filter(([cityName, safety]) => cityName !== startCityName && Number.isFinite(safety))
+                .sort((a, b) => a[1] - b[1])[0]?.[0] || null;
+        }
+
+        function removeAllShortestPathLines() {
+            routeLayer.clearLayers();
+
+            map.eachLayer(layer => {
+                if (layer instanceof L.Polyline && layer.options && layer.options.shortestPathLine) {
+                    map.removeLayer(layer);
+                }
+            });
+
+            currentRouteLine = null;
+        }
+
+        function setDistanceListDefaultMessage() {
+            const li = document.createElement('li');
+            li.textContent = 'Select a start city to see distances.';
+            distanceList.replaceChildren(li);
+        }
+
+        function clearDistanceList() {
+            distanceList.replaceChildren();
+        }
+
+        function resetShortestPath(shouldResetSelection, shouldEmptyList = false) {
+            removeAllShortestPathLines();
+            shortestPathState = null;
+            if (shouldEmptyList) {
+                clearDistanceList();
+            } else {
+                setDistanceListDefaultMessage();
+            }
+            clearRouteBtn.disabled = true;
+            destinationCitySelect.value = '';
+
+            if (shouldResetSelection) {
+                startCitySelect.value = '';
+            }
+
+            map.fitBounds(haitiBounds);
+        }
+
+        function renderShortestPaths(startCityName) {
+            removeAllShortestPathLines();
+            distanceList.replaceChildren();
+
+            if (!startCityName) {
+                resetShortestPath(false);
+                return;
+            }
+
+            const { safetyScores, travelDistances, previous } = runDijkstra(cityGraph, startCityName);
+
+            shortestPathState = {
+                startCity: startCityName,
+                safetyScores,
+                travelDistances,
+                previous
+            };
+
+            const sortedDistances = Object.entries(safetyScores)
+                .filter(([cityName]) => cityName !== startCityName)
+                .map(([cityName, safetyScore]) => ({
+                    city: cityName,
+                    safetyScore,
+                    distance: travelDistances[cityName]
+                }))
+                .sort((first, second) => {
+                    if (first.safetyScore === second.safetyScore) {
+                        return first.distance - second.distance;
+                    }
+                    return first.safetyScore - second.safetyScore;
+                });
+
+            const distanceItems = sortedDistances.map(item => {
+                const li = document.createElement('li');
+                if (Number.isFinite(item.safetyScore) && Number.isFinite(item.distance)) {
+                    const path = buildPath(previous, startCityName, item.city);
+                    const minimumAlertDistance = getPathMinimumAlertDistance(path);
+                    const clearanceText = Number.isFinite(minimumAlertDistance)
+                        ? `${minimumAlertDistance.toFixed(1)} km`
+                        : 'very far';
+
+                    li.textContent = `${startCityName} ➜ ${item.city}: ${item.distance.toFixed(1)} km | closest alert: ${clearanceText}`;
+                } else {
+                    li.textContent = `${startCityName} ➜ ${item.city}: no safe connected route`;
+                }
+                return li;
+            });
+            distanceList.replaceChildren(...distanceItems);
+
+            const selectedDestination = destinationCitySelect.value;
+            const destinationToDraw = selectedDestination || pickNearestReachableDestination(startCityName);
+            const didDrawRoute = drawRouteForDestination(startCityName, destinationToDraw);
+            clearRouteBtn.disabled = !didDrawRoute;
+        }
+
+        cityFilterSelect.addEventListener('change', () => {
+            renderMarkers(cityFilterSelect.value);
+            resetShortestPath(true);
+        });
+
+        startCitySelect.addEventListener('change', () => {
+            renderShortestPaths(startCitySelect.value);
+        });
+
+        destinationCitySelect.addEventListener('change', () => {
+            const startCityName = startCitySelect.value;
+            if (!startCityName) {
+                return;
+            }
+
+            const destination = destinationCitySelect.value || pickNearestReachableDestination(startCityName);
+            const didDrawRoute = drawRouteForDestination(startCityName, destination);
+            clearRouteBtn.disabled = !didDrawRoute;
+        });
+
+        clearRouteBtn.addEventListener('click', () => {
+            resetShortestPath(true, true);
+        });
+
+        fetch('/api/map-data')
+            .then(response => response.json())
+            .then(data => {
+                mapData = data;
+                cityLookup = new Map(data.cities.map(city => [city.city, city]));
+                const graphData = createCityGraph(data.cities, data.safety_alerts);
+                cityGraph = graphData.graph;
+                cityEdgeLookup = graphData.edgeLookup;
+                populateCitySelectors(data.cities);
+                renderMarkers('ALL');
+                setDistanceListDefaultMessage();
+            })
+            .catch(error => {
+                console.error('Error loading map data:', error);
+                alert('Could not load map data. Check if database was created.');
+            });
+    </script>
+</body>
+</html>

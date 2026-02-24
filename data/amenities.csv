@@ -1,0 +1,52 @@
+city,place_name,amenity_type,description,latitude,longitude
+Port-au-Prince,Hotel National Plaza,hotel,Sample hotel listing for visitor planning,18.5958,-72.3055
+Port-au-Prince,General Hospital Port-au-Prince,hospital,Sample hospital listing for emergency planning,18.5928,-72.3090
+Port-au-Prince,Saint Anne Church,church,Sample church listing for local visits,18.5962,-72.3112
+Cap-Haitien,Hotel Cap View,hotel,Sample hotel listing for visitor planning,19.7608,-72.1985
+Cap-Haitien,Cap-Haitien General Hospital,hospital,Sample hospital listing for emergency planning,19.7578,-72.2028
+Cap-Haitien,Sacred Heart Church Cap-Haitien,church,Sample church listing for local visits,19.7612,-72.2040
+Jacmel,Hotel Jacmel Bay,hotel,Sample hotel listing for visitor planning,18.2363,-72.5348
+Jacmel,Jacmel Community Hospital,hospital,Sample hospital listing for emergency planning,18.2333,-72.5385
+Jacmel,Saint Jacques Church Jacmel,church,Sample church listing for local visits,18.2373,-72.5402
+Les Cayes,Hotel Les Cayes Center,hotel,Sample hotel listing for visitor planning,18.1948,-73.7484
+Les Cayes,Les Cayes District Hospital,hospital,Sample hospital listing for emergency planning,18.1918,-73.7520
+Les Cayes,Saint Louis Church Les Cayes,church,Sample church listing for local visits,18.1952,-73.7538
+Gonaives,Hotel Artibonite Stay,hotel,Sample hotel listing for visitor planning,19.4491,-72.6878
+Gonaives,Gonaives Public Hospital,hospital,Sample hospital listing for emergency planning,19.4461,-72.6915
+Gonaives,Saint Charles Church Gonaives,church,Sample church listing for local visits,19.4496,-72.6932
+Petion-Ville,Hotel Petion Hills,hotel,Sample hotel listing for visitor planning,18.5140,-72.2837
+Petion-Ville,Petion-Ville Medical Center,hospital,Sample hospital listing for emergency planning,18.5110,-72.2874
+Petion-Ville,Saint Pierre Church Petion-Ville,church,Sample church listing for local visits,18.5145,-72.2890
+Delmas,Hotel Delmas Comfort,hotel,Sample hotel listing for visitor planning,18.5514,-72.2984
+Delmas,Delmas General Hospital,hospital,Sample hospital listing for emergency planning,18.5484,-72.3020
+Delmas,Delmas Grace Church,church,Sample church listing for local visits,18.5519,-72.3038
+Croix-des-Bouquets,Hotel Croix Welcome,hotel,Sample hotel listing for visitor planning,18.5781,-72.2252
+Croix-des-Bouquets,Croix Medical Point,hospital,Sample hospital listing for emergency planning,18.5751,-72.2289
+Croix-des-Bouquets,St Michel Church Croix-des-Bouquets,church,Sample church listing for local visits,18.5786,-72.2304
+Hinche,Hotel Hinche Center,hotel,Sample hotel listing for visitor planning,19.1514,-72.0152
+Hinche,Hinche General Hospital,hospital,Sample hospital listing for emergency planning,19.1484,-72.0188
+Hinche,Saint Therese Church Hinche,church,Sample church listing for local visits,19.1519,-72.0204
+Jeremie,Hotel Jeremie Coast,hotel,Sample hotel listing for visitor planning,18.6514,-74.1151
+Jeremie,Jeremie Regional Hospital,hospital,Sample hospital listing for emergency planning,18.6484,-74.1188
+Jeremie,Saint Louis Church Jeremie,church,Sample church listing for local visits,18.6519,-74.1204
+Fort-Liberte,Hotel Fort-Liberte Bay,hotel,Sample hotel listing for visitor planning,19.6684,-71.8365
+Fort-Liberte,Fort-Liberte Public Hospital,hospital,Sample hospital listing for emergency planning,19.6654,-71.8401
+Fort-Liberte,Saint Joseph Church Fort-Liberte,church,Sample church listing for local visits,19.6689,-71.8418
+Miragoane,Hotel Miragoane Lake,hotel,Sample hotel listing for visitor planning,18.4514,-73.0818
+Miragoane,Miragoane Community Hospital,hospital,Sample hospital listing for emergency planning,18.4484,-73.0853
+Miragoane,Saint Rose Church Miragoane,church,Sample church listing for local visits,18.4519,-73.0869
+Saint-Marc,Hotel Saint-Marc Point,hotel,Sample hotel listing for visitor planning,19.1094,-72.6914
+Saint-Marc,Saint-Marc Regional Hospital,hospital,Sample hospital listing for emergency planning,19.1064,-72.6951
+Saint-Marc,Saint Marc Church,church,Sample church listing for local visits,19.1099,-72.6968
+Port-de-Paix,Hotel Port-de-Paix Harbor,hotel,Sample hotel listing for visitor planning,19.9414,-72.8284
+Port-de-Paix,Port-de-Paix Public Hospital,hospital,Sample hospital listing for emergency planning,19.9384,-72.8320
+Port-de-Paix,Saint Jacques Church Port-de-Paix,church,Sample church listing for local visits,19.9419,-72.8337
+Aquin,Hotel Aquin Ocean,hotel,Sample hotel listing for visitor planning,18.2844,-73.3984
+Aquin,Aquin District Hospital,hospital,Sample hospital listing for emergency planning,18.2814,-73.4020
+Aquin,Saint Michel Church Aquin,church,Sample church listing for local visits,18.2849,-73.4037
+Anse-a-Veau,Hotel Anse-a-Veau Center,hotel,Sample hotel listing for visitor planning,18.5014,-73.3480
+Anse-a-Veau,Anse-a-Veau Community Hospital,hospital,Sample hospital listing for emergency planning,18.4984,-73.3517
+Anse-a-Veau,Saint Jean Church Anse-a-Veau,church,Sample church listing for local visits,18.5019,-73.3533
+Limbé,Hotel Limbe Valley,hotel,Sample hotel listing for visitor planning,19.7014,-72.3984
+Limbé,Limbé Public Hospital,hospital,Sample hospital listing for emergency planning,19.6984,-72.4020
+Limbé,Saint Pierre Church Limbé,church,Sample church listing for local visits,19.7019,-72.4037

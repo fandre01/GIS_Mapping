@@ -1,0 +1,142 @@
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: #f5f7fb;
+    color: #0f172a;
+}
+
+header {
+    padding: 1rem;
+    text-align: center;
+    background: #0f172a;
+    color: #ffffff;
+}
+
+header h1 {
+    margin: 0;
+}
+
+header p {
+    margin: 0.5rem 0 0;
+}
+
+.controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    justify-content: center;
+    align-items: center;
+    padding: 0.8rem 1rem;
+    background: #dbeafe;
+}
+
+.control-group {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.controls select {
+    padding: 0.35rem 0.45rem;
+    border: 1px solid #94a3b8;
+    border-radius: 6px;
+}
+
+#clearRouteBtn {
+    padding: 0.35rem 0.6rem;
+    border: 1px solid #334155;
+    border-radius: 6px;
+    background: #ffffff;
+    cursor: pointer;
+}
+
+#clearRouteBtn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.distance-panel {
+    margin: 0.8rem 1rem 0;
+    padding: 0.8rem 1rem;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    background: #ffffff;
+}
+
+.distance-panel h2 {
+    margin: 0 0 0.5rem;
+    font-size: 1rem;
+}
+
+#distanceList {
+    margin: 0;
+    padding-left: 1.2rem;
+}
+
+.legend {
+    display: flex;
+    justify-content: center;
+    gap: 1.2rem;
+    padding: 0.7rem;
+    background: #e2e8f0;
+    font-size: 0.95rem;
+}
+
+.dot {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    margin-right: 0.3rem;
+}
+
+.city-dot {
+    background: #2563eb;
+}
+
+.fun-dot {
+    background: #16a34a;
+}
+
+.hotel-dot {
+    background: #f59e0b;
+}
+
+.hospital-dot {
+    background: #7c3aed;
+}
+
+.church-dot {
+    background: #0ea5e9;
+}
+
+.safety-dot {
+    background: #dc2626;
+}
+
+.safety-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: #fee2e2;
+    border: 2px solid #dc2626;
+    font-size: 13px;
+}
+
+main {
+    padding: 1rem;
+}
+
+#map {
+    width: 100%;
+    height: calc(100vh - 180px);
+    border: 2px solid #cbd5e1;
+    border-radius: 8px;
+}
